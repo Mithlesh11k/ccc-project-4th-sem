@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RouteIQ — Algorithm Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3a;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --dijkstra: #00d4ff;
+    --greedy: #ff6b35;
+    --dp: #7cfc00;
+    --accent: #c084fc;
+    --node-default: #1e1e2e;
+    --node-border: #3a3a5a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(192,132,252,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(192,132,252,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 24px; }
+
+  /* Header */
+  header {
+    padding: 32px 0 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--dijkstra), var(--accent));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text span { color: var(--accent); }
+
+  .badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 20px;
+    color: var(--muted);
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 0;
+    flex-wrap: wrap;
+  }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .control-group label {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  select:hover { border-color: var(--accent); }
+
+  .run-btn {
+    background: linear-gradient(135deg, var(--accent), #818cf8);
+    border: none;
+    color: white;
+    padding: 11px 28px;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: all 0.2s;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .run-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(192,132,252,0.3); }
+  .run-btn:active { transform: translateY(0); }
+  .run-btn.loading { opacity: 0.7; pointer-events: none; }
+
+  .arrow { font-size: 18px; color: var(--muted); font-weight: 700; }
+
+  /* Main layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 20px;
+    padding-bottom: 40px;
+  }
+
+  /* Graph canvas area */
+  .graph-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  #graphCanvas {
+    width: 100%;
+    display: block;
+    background: var(--surface);
+  }
+
+  /* Algorithm cards */
+  .algo-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 20px;
+  }
+
+  .algo-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .algo-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+
+  .algo-card.dijkstra::before { background: var(--dijkstra); }
+  .algo-card.greedy::before { background: var(--greedy); }
+  .algo-card.dp::before { background: var(--dp); }
+
+  .algo-card.active { border-color: var(--border); box-shadow: 0 0 0 1px rgba(255,255,255,0.05); }
+
+  .algo-name {
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+  }
+
+  .algo-card.dijkstra .algo-name { color: var(--dijkstra); }
+  .algo-card.greedy .algo-name { color: var(--greedy); }
+  .algo-card.dp .algo-name { color: var(--dp); }
+
+  .algo-path {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+
+  .algo-cost {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .algo-cost strong {
+    color: var(--text);
+  }
+
+  .algo-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Side panel */
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .info-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .info-card-title {
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .step-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .step-list::-webkit-scrollbar { width: 4px; }
+  .step-list::-webkit-scrollbar-track { background: var(--surface2); }
+  .step-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--surface2);
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .step-num {
+    color: var(--muted);
+    min-width: 20px;
+  }
+
+  .step-node {
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .step-detail {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  /* Comparison table */
+  .comparison-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .comparison-table th {
+    text-align: left;
+    padding: 8px 10px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .comparison-table td {
+    padding: 10px 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    vertical-align: middle;
+  }
+
+  .comparison-table tr:last-child td { border-bottom: none; }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .tag.optimal { background: rgba(124,252,0,0.15); color: var(--dp); }
+  .tag.fast { background: rgba(255,107,53,0.15); color: var(--greedy); }
+  .tag.balanced { background: rgba(0,212,255,0.15); color: var(--dijkstra); }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+
+  .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.4; }
+  .empty-text { font-size: 14px; }
+
+  /* Animations */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-in { animation: fadeIn 0.4s ease forwards; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .pulse { animation: pulse 1.5s ease infinite; }
+
+  /* Responsive */
+  @media (max-width: 1100px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .algo-cards { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🗺</div>
+      <div class="logo-text">Route<span>IQ</span></div>
+    </div>
+    <div class="badge">Greedy · Dijkstra · DP</div>
+  </header>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="control-group">
+      <label>FROM</label>
+      <select id="startNode">
+        {% for node in nodes %}
+        <option value="{{ node }}" {% if node == 'A' %}selected{% endif %}>Node {{ node }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="arrow">→</div>
+    <div class="control-group">
+      <label>TO</label>
+      <select id="endNode">
+        {% for node in nodes %}
+        <option value="{{ node }}" {% if node == 'F' %}selected{% endif %}>Node {{ node }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="run-btn" id="runBtn" onclick="runAlgorithms()">
+      <span>▶</span> Run All Algorithms
+    </button>
+  </div>
+
+  <div class="main-grid">
+    <!-- Left: Graph + cards -->
+    <div>
+      <div class="graph-panel">
+        <div class="panel-header">
+          <span class="panel-title">Graph Visualization</span>
+          <div class="legend" id="legend" style="display:none">
+            <div class="legend-item"><div class="legend-dot" style="background:var(--dijkstra)"></div>Dijkstra</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--greedy)"></div>Greedy</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--dp)"></div>DP</div>
+          </div>
+        </div>
+        <canvas id="graphCanvas" height="340"></canvas>
+      </div>
+
+      <div class="algo-cards" id="algoCards">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+
+    <!-- Right: Side panel -->
+    <div class="side-panel">
+      <div class="info-card">
+        <div class="info-card-title">Comparison Table</div>
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Algorithm</th>
+              <th>Cost</th>
+              <th>Optimal?</th>
+              <th>Speed</th>
+            </tr>
+          </thead>
+          <tbody id="comparisonBody">
+            <tr>
+              <td colspan="4" style="text-align:center;color:var(--muted);padding:20px">
+                Run algorithms to see comparison
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="info-card">
+        <div class="info-card-title">Dijkstra — Steps</div>
+        <div class="step-list" id="dijkstraSteps">
+          <div class="empty-state"><div class="empty-icon">⚡</div><div class="empty-text">No steps yet</div></div>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-card-title">Greedy — Steps</div>
+        <div class="step-list" id="greedySteps">
+          <div class="empty-state"><div class="empty-icon">🎯</div><div class="empty-text">No steps yet</div></div>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-card-title">DP — Subproblems</div>
+        <div class="step-list" id="dpSteps">
+          <div class="empty-state"><div class="empty-icon">🧠</div><div class="empty-text">No steps yet</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const POSITIONS = {{ positions | tojson }};
+const GRAPH = {};  // Will be fetched from server
+
+let currentResults = null;
+
+// ─── Canvas Drawing ───────────────────────────────────────
+const canvas = document.getElementById('graphCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = canvas.offsetWidth;
+  drawGraph(currentResults);
+}
+window.addEventListener('resize', resizeCanvas);
+
+function scalePos(pos) {
+  const scaleX = canvas.width / 900;
+  const scaleY = canvas.height / 400;
+  return [pos[0] * scaleX + 20, pos[1] * scaleY + 20];
+}
+
+function getPathColor(algo) {
+  return { dijkstra: '#00d4ff', greedy: '#ff6b35', dp: '#7cfc00' }[algo];
+}
+
+function isEdgeInPath(path, a, b) {
+  for (let i = 0; i < path.length - 1; i++) {
+    if ((path[i] === a && path[i+1] === b) || (path[i] === b && path[i+1] === a)) return true;
+  }
+  return false;
+}
+
+function drawGraph(results) {
+  if (!canvas.width) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const graph = results ? results.graph : {
+    "A": {"B": 4, "C": 2}, "B": {"A": 4, "C": 1, "D": 5},
+    "C": {"A": 2, "B": 1, "D": 8, "E": 10}, "D": {"B": 5, "C": 8, "E": 2, "F": 6},
+    "E": {"C": 10, "D": 2, "F": 3}, "F": {"D": 6, "E": 3}
+  };
+
+  const drawn = new Set();
+
+  // Draw edges
+  for (const [a, neighbors] of Object.entries(graph)) {
+    for (const [b, w] of Object.entries(neighbors)) {
+      const key = [a,b].sort().join('-');
+      if (drawn.has(key)) continue;
+      drawn.add(key);
+
+      const [x1,y1] = scalePos(POSITIONS[a]);
+      const [x2,y2] = scalePos(POSITIONS[b]);
+
+      let paths = [];
+      if (results) {
+        ['dijkstra','greedy','dp'].forEach(algo => {
+          if (isEdgeInPath(results[algo].path, a, b)) paths.push(algo);
+        });
+      }
+
+      if (paths.length > 0) {
+        paths.forEach((algo, i) => {
+          const offset = (i - (paths.length-1)/2) * 4;
+          const dx = y2 - y1, dy = x1 - x2;
+          const len = Math.sqrt(dx*dx + dy*dy) || 1;
+          const ox = dx/len * offset, oy = dy/len * offset;
+
+          ctx.beginPath();
+          ctx.moveTo(x1+ox, y1+oy);
+          ctx.lineTo(x2+ox, y2+oy);
+          ctx.strokeStyle = getPathColor(algo);
+          ctx.lineWidth = 3;
+          ctx.shadowColor = getPathColor(algo);
+          ctx.shadowBlur = 8;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        });
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = '#2a2a3a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Weight label
+      const mx = (x1+x2)/2, my = (y1+y2)/2;
+      ctx.fillStyle = '#6b6b8a';
+      ctx.font = `bold 11px "Space Mono"`;
+      ctx.textAlign = 'center';
+      ctx.fillText(w, mx, my - 6);
+    }
+  }
+
+  // Draw nodes
+  for (const [node, pos] of Object.entries(POSITIONS)) {
+    const [x, y] = scalePos(pos);
+    const isStart = results && results.start === node;
+    const isEnd = results && results.end === node;
+
+    // Glow for start/end
+    if (isStart || isEnd) {
+      ctx.beginPath();
+      ctx.arc(x, y, 26, 0, Math.PI*2);
+      ctx.fillStyle = isStart ? 'rgba(192,132,252,0.2)' : 'rgba(255,107,53,0.2)';
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(x, y, 20, 0, Math.PI * 2);
+    ctx.fillStyle = '#12121a';
+    ctx.fill();
+    ctx.strokeStyle = isStart ? '#c084fc' : isEnd ? '#ff6b35' : '#3a3a5a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#e8e8f0';
+    ctx.font = `bold 15px "Syne"`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(node, x, y);
+  }
+}
+
+// ─── Run Algorithms ───────────────────────────────────────
+async function runAlgorithms() {
+  const btn = document.getElementById('runBtn');
+  btn.classList.add('loading');
+  btn.innerHTML = '<span class="pulse">●</span> Running...';
+
+  const start = document.getElementById('startNode').value;
+  const end = document.getElementById('endNode').value;
+
+  try {
+    const res = await fetch('/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({start, end})
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      alert(data.error);
+      return;
+    }
+
+    currentResults = data;
+    renderResults(data);
+    resizeCanvas();
+    document.getElementById('legend').style.display = 'flex';
+
+  } catch (e) {
+    alert('Error: ' + e.message);
+  } finally {
+    btn.classList.remove('loading');
+    btn.innerHTML = '<span>▶</span> Run All Algorithms';
+  }
+}
+
+function renderResults(data) {
+  // Algo cards
+  const cards = document.getElementById('algoCards');
+  const algos = [
+    { key: 'dijkstra', label: 'Dijkstra', cls: 'dijkstra' },
+    { key: 'greedy', label: 'Greedy Best-First', cls: 'greedy' },
+    { key: 'dp', label: 'Dynamic Programming', cls: 'dp' }
+  ];
+
+  cards.innerHTML = algos.map(({key, label, cls}) => {
+    const r = data[key];
+    return `
+      <div class="algo-card ${cls} animate-in">
+        <div class="algo-name">${label}</div>
+        <div class="algo-path">${r.path.join(' → ')}</div>
+        <div class="algo-cost">Cost: <strong>${r.cost}</strong></div>
+        <div class="algo-desc">${r.description}</div>
+      </div>`;
+  }).join('');
+
+  // Comparison table
+  const minCost = Math.min(data.dijkstra.cost, data.greedy.cost, data.dp.cost);
+  const tbody = document.getElementById('comparisonBody');
+
+  tbody.innerHTML = [
+    { key: 'dijkstra', name: 'Dijkstra', time: 'O((V+E) log V)', tag: 'balanced', tagLabel: 'Balanced' },
+    { key: 'greedy', name: 'Greedy Best-First', time: 'O(E log V)', tag: 'fast', tagLabel: 'Fastest' },
+    { key: 'dp', name: 'Dynamic Programming', time: 'O(2ⁿ · V)', tag: 'optimal', tagLabel: 'Optimal' }
+  ].map(({key, name, time, tag, tagLabel}) => {
+    const r = data[key];
+    const isMin = r.cost === minCost;
+    return `
+      <tr>
+        <td>${name}</td>
+        <td style="color:${isMin ? 'var(--dp)' : 'var(--text)'};font-weight:${isMin?700:400}">${r.cost}</td>
+        <td>${isMin ? '✓' : '✗'}</td>
+        <td><span class="tag ${tag}">${tagLabel}</span></td>
+      </tr>`;
+  }).join('');
+
+  // Steps
+  renderSteps('dijkstraSteps', data.dijkstra.steps, (s) =>
+    `<span class="step-node" style="color:var(--dijkstra)">${s.visiting}</span>
+     <span class="step-detail">cost: ${s.cost}</span>`);
+
+  renderSteps('greedySteps', data.greedy.steps, (s) =>
+    `<span class="step-node" style="color:var(--greedy)">${s.visiting}</span>
+     <span class="step-detail">h: ${s.heuristic}</span>`);
+
+  renderSteps('dpSteps', data.dp.steps, (s) =>
+    `<span class="step-node" style="color:var(--dp)">${s.from} → ${s.to}</span>
+     <span class="step-detail">cost: ${s.cost}</span>`);
+}
+
+function renderSteps(containerId, steps, renderFn) {
+  const el = document.getElementById(containerId);
+  if (!steps || steps.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px;text-align:center;padding:12px">No steps recorded</div>';
+    return;
+  }
+  el.innerHTML = steps.slice(0, 15).map((s, i) => `
+    <div class="step-item">
+      <span class="step-num">${i+1}.</span>
+      ${renderFn(s)}
+    </div>`).join('');
+}
+
+// Init
+window.addEventListener('load', () => {
+  resizeCanvas();
+  drawGraph(null);
+});
+</script>
+</body>
+</html>
